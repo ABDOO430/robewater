@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Bold water droplet centered within 66dp safe zone (x: 30..78, y: 24..84) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,24 C54,24 31,50 31,64 C31,76.7 41.3,85 54,85 C66.7,85 77,76.7 77,64 C77,50 54,24 54,24 Z" />
+    <!-- Inner aqueduct wave highlight -->
+    <path
+        android:fillColor="#0B6D94"
+        android:pathData="M37.5,63.5 C42,59 48,59 54,63.5 C60,68 66,68 70.5,63.5 C70.5,72 63.1,78.5 54,78.5 C44.9,78.5 37.5,72 37.5,63.5 Z" />
+    <!-- Crisp specular droplet glint -->
+    <path
+        android:fillColor="#0E95A8"
+        android:pathData="M54,36 C54,36 45,48 45,54 C45,57 47,59 49,59 C48,55 50,48 54,41 Z" />
+</vector>

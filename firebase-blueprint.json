@@ -1,0 +1,171 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account and RWSSO customer/staff profile with role-based access control.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the user." },
+        "fullName": { "type": "string", "description": "User full name." },
+        "email": { "type": "string", "description": "User Google account email." },
+        "phone": { "type": "string", "description": "Contact phone number." },
+        "kebeleAddress": { "type": "string", "description": "Kebele / residential address in Robe City." },
+        "customerNumber": { "type": "string", "description": "RWSSO customer account number." },
+        "meterNumber": { "type": "string", "description": "Assigned water meter number." },
+        "role": {
+          "type": "string",
+          "enum": ["CUSTOMER", "BILL_OFFICER", "MAINTENANCE_EMPLOYEE", "MANAGER", "ADMIN"],
+          "description": "Assigned system role."
+        },
+        "active": { "type": "boolean", "description": "Whether account access is active." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "fullName", "email", "role", "active", "createdAt", "updatedAt"]
+    },
+    "StaffDirectoryEntry": {
+      "title": "StaffDirectoryEntry",
+      "description": "Non-PII staff roster entry used by Manager and Admin to assign maintenance tasks.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of staff member." },
+        "fullName": { "type": "string", "description": "Staff member display name." },
+        "role": {
+          "type": "string",
+          "enum": ["BILL_OFFICER", "MAINTENANCE_EMPLOYEE", "MANAGER", "ADMIN"],
+          "description": "Staff operational role."
+        },
+        "active": { "type": "boolean", "description": "Whether staff member is active." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "fullName", "role", "active", "updatedAt"]
+    },
+    "MaintenanceRequest": {
+      "title": "MaintenanceRequest",
+      "description": "Customer water supply complaint or maintenance request tracked across assignment and repair.",
+      "type": "object",
+      "properties": {
+        "customerId": { "type": "string", "description": "Customer Firebase Auth UID." },
+        "customerName": { "type": "string", "description": "Customer full name." },
+        "customerPhone": { "type": "string", "description": "Customer phone number." },
+        "kebeleAddress": { "type": "string", "description": "Location / Kebele in Robe." },
+        "meterNumber": { "type": "string", "description": "Customer water meter number." },
+        "category": {
+          "type": "string",
+          "enum": ["PIPE_LEAK", "BURST_MAIN", "NO_WATER", "LOW_PRESSURE", "METER_FAULT", "WATER_QUALITY", "BILLING_DISPUTE", "OTHER"]
+        },
+        "urgency": {
+          "type": "string",
+          "enum": ["LOW", "NORMAL", "HIGH", "EMERGENCY"]
+        },
+        "title": { "type": "string", "description": "Short issue summary." },
+        "description": { "type": "string", "description": "Detailed description of the water supply problem." },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING", "ASSIGNED", "IN_PROGRESS", "COMPLETED"]
+        },
+        "assignedEmployeeId": { "type": "string", "description": "Assigned Maintenance Employee UID." },
+        "assignedEmployeeName": { "type": "string", "description": "Assigned Maintenance Employee name." },
+        "assignedById": { "type": "string", "description": "Manager/Admin UID who assigned the task." },
+        "managerNotes": { "type": "string", "description": "Assignment instructions from Manager." },
+        "resolutionNotes": { "type": "string", "description": "Field technician update or completion summary." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update (FieldValue.serverTimestamp())." }
+      },
+      "required": ["customerId", "customerName", "kebeleAddress", "category", "urgency", "title", "description", "status", "createdAt", "updatedAt"]
+    },
+    "MeterReadingSubmission": {
+      "title": "MeterReadingSubmission",
+      "description": "Customer-captured water meter photo submitted for manual examination by the Bill Officer.",
+      "type": "object",
+      "properties": {
+        "customerId": { "type": "string", "description": "Customer Firebase Auth UID." },
+        "customerName": { "type": "string", "description": "Customer full name." },
+        "customerNumber": { "type": "string", "description": "Customer account number." },
+        "meterNumber": { "type": "string", "description": "Water meter serial/number." },
+        "photoBase64": { "type": "string", "description": "Compressed JPEG base64 meter reading image." },
+        "customerNote": { "type": "string", "description": "Optional note from customer." },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING_REVIEW", "BILLED", "RESUBMIT_REQUESTED"]
+        },
+        "recordedReadingValue": { "type": "number", "description": "Meter reading value verified by Bill Officer." },
+        "officerComment": { "type": "string", "description": "Comment from Bill Officer (e.g., request clearer photo)." },
+        "reviewedById": { "type": "string", "description": "Bill Officer UID." },
+        "billId": { "type": "string", "description": "Generated billing record document ID." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update (FieldValue.serverTimestamp())." }
+      },
+      "required": ["customerId", "customerName", "meterNumber", "photoBase64", "status", "createdAt", "updatedAt"]
+    },
+    "BillingRecord": {
+      "title": "BillingRecord",
+      "description": "Official water bill calculated by Bill Officer from customer meter reading photo.",
+      "type": "object",
+      "properties": {
+        "customerId": { "type": "string", "description": "Customer Firebase Auth UID." },
+        "customerName": { "type": "string", "description": "Customer full name." },
+        "customerNumber": { "type": "string", "description": "Customer account number." },
+        "meterNumber": { "type": "string", "description": "Water meter number." },
+        "readingId": { "type": "string", "description": "Associated meter reading submission ID." },
+        "billingPeriod": { "type": "string", "description": "Billing month/period label." },
+        "previousReading": { "type": "number", "description": "Previous meter reading in cubic meters." },
+        "currentReading": { "type": "number", "description": "Current meter reading in cubic meters." },
+        "consumptionCubicMeters": { "type": "number", "description": "Calculated water usage in m3." },
+        "ratePerCubicMeter": { "type": "number", "description": "Applied water tariff rate in ETB/m3." },
+        "serviceCharge": { "type": "number", "description": "Fixed monthly service fee in ETB." },
+        "totalAmountEtb": { "type": "number", "description": "Total calculated water bill in ETB." },
+        "paymentStatus": { "type": "string", "enum": ["UNPAID", "PAID"] },
+        "paymentReference": { "type": "string", "description": "Office receipt or payment reference recorded by staff." },
+        "paidAtLabel": { "type": "string", "description": "Date label when payment was recorded at the office." },
+        "dueDateLabel": { "type": "string", "description": "Bill payment due date label." },
+        "issuedById": { "type": "string", "description": "Bill Officer UID." },
+        "issuedByName": { "type": "string", "description": "Bill Officer name." },
+        "notes": { "type": "string", "description": "Optional billing remarks." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update (FieldValue.serverTimestamp())." }
+      },
+      "required": ["customerId", "customerName", "meterNumber", "billingPeriod", "previousReading", "currentReading", "consumptionCubicMeters", "ratePerCubicMeter", "serviceCharge", "totalAmountEtb", "paymentStatus", "dueDateLabel", "issuedById", "issuedByName", "createdAt", "updatedAt"]
+    },
+    "TariffSettings": {
+      "title": "TariffSettings",
+      "description": "RWSSO water tariff rates and office service information managed by Admin.",
+      "type": "object",
+      "properties": {
+        "ratePerCubicMeter": { "type": "number", "description": "Standard rate per cubic meter in ETB." },
+        "fixedServiceCharge": { "type": "number", "description": "Monthly fixed meter service charge in ETB." },
+        "officePhone": { "type": "string", "description": "RWSSO customer support phone number." },
+        "officeHours": { "type": "string", "description": "Office operating hours." },
+        "announcement": { "type": "string", "description": "Service notice or water schedule announcement." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update (FieldValue.serverTimestamp())." }
+      },
+      "required": ["ratePerCubicMeter", "fixedServiceCharge", "officePhone", "officeHours", "announcement", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profiles, PII, and assigned RBAC roles."
+    },
+    "/staff_directory/{userId}": {
+      "schema": { "$ref": "#/entities/StaffDirectoryEntry" },
+      "description": "Non-PII staff roster for maintenance task assignment."
+    },
+    "/maintenance_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/MaintenanceRequest" },
+      "description": "Customer maintenance requests and complaint tracking."
+    },
+    "/meter_readings/{readingId}": {
+      "schema": { "$ref": "#/entities/MeterReadingSubmission" },
+      "description": "Submitted water meter photos for Bill Officer examination."
+    },
+    "/bills/{billId}": {
+      "schema": { "$ref": "#/entities/BillingRecord" },
+      "description": "Calculated water bills and office payment records."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/TariffSettings" },
+      "description": "Application tariff and office configuration."
+    }
+  }
+}

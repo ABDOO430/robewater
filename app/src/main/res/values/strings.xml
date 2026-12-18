@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Robe Water</string>
+    <string name="office_full_name">Robe City Water Supply Service Office</string>
+    <string name="office_short_code">RWSSO</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="sign_out">Sign Out</string>
+    <string name="camera_permission_rationale">Camera permission is needed to capture a photo of your water meter.</string>
+    <string name="currency_etb">ETB</string>
+</resources>

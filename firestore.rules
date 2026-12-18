@@ -1,0 +1,375 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn() &&
+             'email' in request.auth.token &&
+             'email_verified' in request.auth.token &&
+             request.auth.token.email == 'abdetabayissa80@gmail.com' &&
+             request.auth.token.email_verified == true;
+    }
+
+    function userDocExists() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function currentUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isSignedIn() &&
+        userDocExists() &&
+        currentUserData().role == 'ADMIN' &&
+        currentUserData().active == true
+      );
+    }
+
+    function isManager() {
+      return isSignedIn() &&
+             userDocExists() &&
+             currentUserData().role == 'MANAGER' &&
+             currentUserData().active == true;
+    }
+
+    function isBillOfficer() {
+      return isSignedIn() &&
+             userDocExists() &&
+             currentUserData().role == 'BILL_OFFICER' &&
+             currentUserData().active == true;
+    }
+
+    function isMaintenanceEmployee() {
+      return isSignedIn() &&
+             userDocExists() &&
+             currentUserData().role == 'MAINTENANCE_EMPLOYEE' &&
+             currentUserData().active == true;
+    }
+
+    // --- Validation Helpers ---
+    function isValidUser(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 100 &&
+             data.email is string && data.email.size() <= 120 &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() <= 30)) &&
+             (!('kebeleAddress' in data) || (data.kebeleAddress is string && data.kebeleAddress.size() <= 150)) &&
+             (!('customerNumber' in data) || (data.customerNumber is string && data.customerNumber.size() <= 40)) &&
+             (!('meterNumber' in data) || (data.meterNumber is string && data.meterNumber.size() <= 40)) &&
+             data.role in ['CUSTOMER', 'BILL_OFFICER', 'MAINTENANCE_EMPLOYEE', 'MANAGER', 'ADMIN'] &&
+             data.active is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidStaffEntry(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 100 &&
+             data.role in ['BILL_OFFICER', 'MAINTENANCE_EMPLOYEE', 'MANAGER', 'ADMIN'] &&
+             data.active is bool &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidMaintenanceRequest(data) {
+      return data.customerId is string && data.customerId.size() >= 1 && data.customerId.size() <= 128 &&
+             data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 100 &&
+             (!('customerPhone' in data) || (data.customerPhone is string && data.customerPhone.size() <= 30)) &&
+             data.kebeleAddress is string && data.kebeleAddress.size() >= 1 && data.kebeleAddress.size() <= 150 &&
+             (!('meterNumber' in data) || (data.meterNumber is string && data.meterNumber.size() <= 40)) &&
+             data.category in ['PIPE_LEAK', 'BURST_MAIN', 'NO_WATER', 'LOW_PRESSURE', 'METER_FAULT', 'WATER_QUALITY', 'BILLING_DISPUTE', 'OTHER'] &&
+             data.urgency in ['LOW', 'NORMAL', 'HIGH', 'EMERGENCY'] &&
+             data.title is string && data.title.size() >= 3 && data.title.size() <= 120 &&
+             data.description is string && data.description.size() >= 5 && data.description.size() <= 1000 &&
+             data.status in ['PENDING', 'ASSIGNED', 'IN_PROGRESS', 'COMPLETED'] &&
+             (!('assignedEmployeeId' in data) || (data.assignedEmployeeId is string && data.assignedEmployeeId.size() >= 1 && data.assignedEmployeeId.size() <= 128)) &&
+             (!('assignedEmployeeName' in data) || (data.assignedEmployeeName is string && data.assignedEmployeeName.size() >= 1 && data.assignedEmployeeName.size() <= 100)) &&
+             (!('assignedById' in data) || (data.assignedById is string && data.assignedById.size() >= 1 && data.assignedById.size() <= 128)) &&
+             (!('managerNotes' in data) || (data.managerNotes is string && data.managerNotes.size() <= 500)) &&
+             (!('resolutionNotes' in data) || (data.resolutionNotes is string && data.resolutionNotes.size() <= 1000)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidMeterReading(data) {
+      return data.customerId is string && data.customerId.size() >= 1 && data.customerId.size() <= 128 &&
+             data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 100 &&
+             (!('customerNumber' in data) || (data.customerNumber is string && data.customerNumber.size() <= 40)) &&
+             data.meterNumber is string && data.meterNumber.size() >= 1 && data.meterNumber.size() <= 40 &&
+             data.photoBase64 is string && data.photoBase64.size() >= 10 && data.photoBase64.size() <= 400000 &&
+             (!('customerNote' in data) || (data.customerNote is string && data.customerNote.size() <= 300)) &&
+             data.status in ['PENDING_REVIEW', 'BILLED', 'RESUBMIT_REQUESTED'] &&
+             (!('recordedReadingValue' in data) || (data.recordedReadingValue is number && data.recordedReadingValue >= 0)) &&
+             (!('officerComment' in data) || (data.officerComment is string && data.officerComment.size() <= 300)) &&
+             (!('reviewedById' in data) || (data.reviewedById is string && data.reviewedById.size() <= 128)) &&
+             (!('billId' in data) || (data.billId is string && data.billId.size() <= 128)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidBill(data) {
+      return data.customerId is string && data.customerId.size() >= 1 && data.customerId.size() <= 128 &&
+             data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 100 &&
+             (!('customerNumber' in data) || (data.customerNumber is string && data.customerNumber.size() <= 40)) &&
+             data.meterNumber is string && data.meterNumber.size() >= 1 && data.meterNumber.size() <= 40 &&
+             (!('readingId' in data) || (data.readingId is string && data.readingId.size() <= 128)) &&
+             data.billingPeriod is string && data.billingPeriod.size() >= 2 && data.billingPeriod.size() <= 50 &&
+             data.previousReading is number && data.previousReading >= 0 &&
+             data.currentReading is number && data.currentReading >= data.previousReading &&
+             data.consumptionCubicMeters is number && data.consumptionCubicMeters >= 0 &&
+             data.ratePerCubicMeter is number && data.ratePerCubicMeter > 0 &&
+             data.serviceCharge is number && data.serviceCharge >= 0 &&
+             data.totalAmountEtb is number && data.totalAmountEtb >= 0 &&
+             data.paymentStatus in ['UNPAID', 'PAID'] &&
+             (!('paymentReference' in data) || (data.paymentReference is string && data.paymentReference.size() <= 80)) &&
+             (!('paidAtLabel' in data) || (data.paidAtLabel is string && data.paidAtLabel.size() <= 40)) &&
+             data.dueDateLabel is string && data.dueDateLabel.size() >= 1 && data.dueDateLabel.size() <= 40 &&
+             data.issuedById is string && data.issuedById.size() >= 1 && data.issuedById.size() <= 128 &&
+             data.issuedByName is string && data.issuedByName.size() >= 1 && data.issuedByName.size() <= 100 &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 300)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidTariffSettings(data) {
+      return data.ratePerCubicMeter is number && data.ratePerCubicMeter > 0 && data.ratePerCubicMeter <= 10000 &&
+             data.fixedServiceCharge is number && data.fixedServiceCharge >= 0 && data.fixedServiceCharge <= 10000 &&
+             data.officePhone is string && data.officePhone.size() <= 30 &&
+             data.officeHours is string && data.officeHours.size() <= 100 &&
+             data.announcement is string && data.announcement.size() <= 300 &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. User Profiles (PII isolated to owner and Admin)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUser(incoming()) &&
+                       incoming().userId == userId &&
+                       incoming().keys().hasAll(['userId', 'fullName', 'email', 'role', 'active', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'fullName', 'email', 'phone', 'kebeleAddress', 'customerNumber', 'meterNumber', 'role', 'active', 'createdAt', 'updatedAt']) &&
+                       (
+                         (isOwner(userId) && incoming().active == true && (incoming().role == 'CUSTOMER' || (isBootstrappedAdmin() && incoming().role == 'ADMIN'))) ||
+                         isAdmin()
+                       );
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUser(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'email', 'phone', 'kebeleAddress', 'customerNumber', 'meterNumber', 'updatedAt'])) ||
+                         (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'phone', 'kebeleAddress', 'customerNumber', 'meterNumber', 'role', 'active', 'updatedAt']))
+                       );
+
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // 2. Staff Directory (Non-PII roster for Manager assignment)
+    match /staff_directory/{userId} {
+      allow get: if isValidId(userId) && (isAdmin() || isManager() || isOwner(userId));
+      allow list: if isAdmin() || isManager();
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidStaffEntry(incoming()) &&
+                       incoming().userId == userId &&
+                       incoming().keys().hasAll(['userId', 'fullName', 'role', 'active', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'fullName', 'role', 'active', 'updatedAt']) &&
+                       (isAdmin() || (isBootstrappedAdmin() && isOwner(userId)));
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidStaffEntry(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'role', 'active', 'updatedAt']) &&
+                       (isAdmin() || (isBootstrappedAdmin() && isOwner(userId)));
+
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // 3. Maintenance Requests & Complaints
+    match /maintenance_requests/{requestId} {
+      allow get: if isValidId(requestId) && (
+        (isSignedIn() && existing().customerId == request.auth.uid) ||
+        (isSignedIn() && 'assignedEmployeeId' in existing() && existing().assignedEmployeeId == request.auth.uid) ||
+        isManager() ||
+        isAdmin()
+      );
+
+      allow list: if (isSignedIn() && resource.data.customerId == request.auth.uid) ||
+                     (isSignedIn() && resource.data.assignedEmployeeId == request.auth.uid) ||
+                     isManager() ||
+                     isAdmin();
+
+      allow create: if isSignedIn() &&
+                       isValidId(requestId) &&
+                       isValidMaintenanceRequest(incoming()) &&
+                       incoming().customerId == request.auth.uid &&
+                       incoming().status == 'PENDING' &&
+                       !('assignedEmployeeId' in incoming()) &&
+                       !('assignedEmployeeName' in incoming()) &&
+                       !('assignedById' in incoming()) &&
+                       incoming().keys().hasAll(['customerId', 'customerName', 'kebeleAddress', 'category', 'urgency', 'title', 'description', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['customerId', 'customerName', 'customerPhone', 'kebeleAddress', 'meterNumber', 'category', 'urgency', 'title', 'description', 'status', 'createdAt', 'updatedAt']);
+
+      allow update: if isSignedIn() &&
+                       isValidId(requestId) &&
+                       isValidMaintenanceRequest(incoming()) &&
+                       incoming().customerId == existing().customerId &&
+                       incoming().createdAt == existing().createdAt && (
+                         isAdmin() ||
+                         (
+                           existing().status != 'COMPLETED' && (
+                             (
+                               isManager() &&
+                               incoming().status in ['PENDING', 'ASSIGNED', 'IN_PROGRESS', 'COMPLETED'] &&
+                               incoming().diff(existing()).affectedKeys().hasOnly(['assignedEmployeeId', 'assignedEmployeeName', 'assignedById', 'managerNotes', 'status', 'updatedAt'])
+                             ) ||
+                             (
+                               isMaintenanceEmployee() &&
+                               'assignedEmployeeId' in existing() &&
+                               existing().assignedEmployeeId == request.auth.uid &&
+                               incoming().status in ['IN_PROGRESS', 'COMPLETED'] &&
+                               incoming().diff(existing()).affectedKeys().hasOnly(['status', 'resolutionNotes', 'updatedAt'])
+                             )
+                           )
+                         )
+                       );
+
+      allow delete: if isValidId(requestId) && (
+        isAdmin() ||
+        (isSignedIn() && existing().customerId == request.auth.uid && existing().status == 'PENDING')
+      );
+    }
+
+    // 4. Water Meter Reading Photo Submissions
+    match /meter_readings/{readingId} {
+      allow get: if isValidId(readingId) && (
+        (isSignedIn() && existing().customerId == request.auth.uid) ||
+        isBillOfficer() ||
+        isManager() ||
+        isAdmin()
+      );
+
+      allow list: if (isSignedIn() && resource.data.customerId == request.auth.uid) ||
+                     isBillOfficer() ||
+                     isManager() ||
+                     isAdmin();
+
+      allow create: if isSignedIn() &&
+                       isValidId(readingId) &&
+                       isValidMeterReading(incoming()) &&
+                       incoming().customerId == request.auth.uid &&
+                       incoming().status == 'PENDING_REVIEW' &&
+                       incoming().keys().hasAll(['customerId', 'customerName', 'meterNumber', 'photoBase64', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['customerId', 'customerName', 'customerNumber', 'meterNumber', 'photoBase64', 'customerNote', 'status', 'createdAt', 'updatedAt']);
+
+      allow update: if isSignedIn() &&
+                       isValidId(readingId) &&
+                       isValidMeterReading(incoming()) &&
+                       incoming().customerId == existing().customerId &&
+                       incoming().createdAt == existing().createdAt && (
+                         isAdmin() ||
+                         (
+                           existing().customerId == request.auth.uid &&
+                           existing().status == 'RESUBMIT_REQUESTED' &&
+                           incoming().status == 'PENDING_REVIEW' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['photoBase64', 'customerNote', 'meterNumber', 'status', 'updatedAt'])
+                         ) ||
+                         (
+                           isBillOfficer() &&
+                           existing().status != 'BILLED' &&
+                           incoming().status in ['BILLED', 'RESUBMIT_REQUESTED'] &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'recordedReadingValue', 'officerComment', 'reviewedById', 'billId', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if isValidId(readingId) && isAdmin();
+    }
+
+    // 5. Water Billing Records
+    match /bills/{billId} {
+      allow get: if isValidId(billId) && (
+        (isSignedIn() && existing().customerId == request.auth.uid) ||
+        isBillOfficer() ||
+        isManager() ||
+        isAdmin()
+      );
+
+      allow list: if (isSignedIn() && resource.data.customerId == request.auth.uid) ||
+                     isBillOfficer() ||
+                     isManager() ||
+                     isAdmin();
+
+      allow create: if isSignedIn() &&
+                       isValidId(billId) &&
+                       isValidBill(incoming()) &&
+                       (isBillOfficer() || isAdmin()) &&
+                       incoming().issuedById == request.auth.uid &&
+                       incoming().paymentStatus == 'UNPAID' &&
+                       incoming().keys().hasAll(['customerId', 'customerName', 'meterNumber', 'billingPeriod', 'previousReading', 'currentReading', 'consumptionCubicMeters', 'ratePerCubicMeter', 'serviceCharge', 'totalAmountEtb', 'paymentStatus', 'dueDateLabel', 'issuedById', 'issuedByName', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['customerId', 'customerName', 'customerNumber', 'meterNumber', 'readingId', 'billingPeriod', 'previousReading', 'currentReading', 'consumptionCubicMeters', 'ratePerCubicMeter', 'serviceCharge', 'totalAmountEtb', 'paymentStatus', 'dueDateLabel', 'issuedById', 'issuedByName', 'notes', 'createdAt', 'updatedAt']);
+
+      allow update: if isSignedIn() &&
+                       isValidId(billId) &&
+                       isValidBill(incoming()) &&
+                       incoming().customerId == existing().customerId &&
+                       incoming().createdAt == existing().createdAt && (
+                         isAdmin() ||
+                         (
+                           isBillOfficer() &&
+                           existing().paymentStatus != 'PAID' &&
+                           incoming().paymentStatus == 'PAID' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['paymentStatus', 'paymentReference', 'paidAtLabel', 'notes', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if isValidId(billId) && isAdmin();
+    }
+
+    // 6. System Tariff & Office Settings
+    match /settings/{settingId} {
+      allow get: if isSignedIn() && isValidId(settingId);
+      allow list: if false;
+      allow create, update: if isSignedIn() &&
+                               isValidId(settingId) &&
+                               isValidTariffSettings(incoming()) &&
+                               incoming().keys().hasAll(['ratePerCubicMeter', 'fixedServiceCharge', 'officePhone', 'officeHours', 'announcement', 'updatedAt']) &&
+                               incoming().keys().hasOnly(['ratePerCubicMeter', 'fixedServiceCharge', 'officePhone', 'officeHours', 'announcement', 'updatedAt']) &&
+                               isAdmin();
+      allow delete: if false;
+    }
+  }
+}
